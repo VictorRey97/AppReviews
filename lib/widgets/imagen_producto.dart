@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 
-// Muestra la imagen del producto desde la URL de la API
+// Muestra la imagen del producto desde la URL de la API.
+// Si recibe heroTag, la imagen participa en la animación Hero entre pantallas.
 class ImagenProducto extends StatelessWidget {
   final String url;
   final double height;
+  final String? heroTag;
 
-  const ImagenProducto({super.key, required this.url, this.height = 130});
+  const ImagenProducto({
+    super.key,
+    required this.url,
+    this.height = 130,
+    this.heroTag,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    final imagen = ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Container(
         height: height,
@@ -32,5 +39,8 @@ class ImagenProducto extends StatelessWidget {
         ),
       ),
     );
+
+    if (heroTag == null) return imagen;
+    return Hero(tag: heroTag!, child: imagen);
   }
 }

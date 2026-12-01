@@ -53,7 +53,12 @@ class DetalleProductoScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            ImagenProducto(url: producto.imagenUrl, height: 180),
+            // Mismo heroTag que la tarjeta del inicio: la imagen "vuela" entre pantallas
+            ImagenProducto(
+              url: producto.imagenUrl,
+              height: 180,
+              heroTag: 'producto-${producto.id}',
+            ),
             const SizedBox(height: 10),
             Text(
               producto.descripcion,
@@ -136,7 +141,39 @@ class DetalleProductoScreen extends StatelessWidget {
                             width: double.infinity,
                             height: 140,
                             fit: BoxFit.cover,
+                            errorBuilder: (context, error, stack) {
+                              return Container(
+                                height: 140,
+                                width: double.infinity,
+                                color: Colors.grey.shade200,
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.broken_image,
+                                  color: Colors.grey,
+                                ),
+                              );
+                            },
                           ),
+                        ),
+                      ],
+                      if (r.latitud != null && r.longitud != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on,
+                              size: 14,
+                              color: Colors.grey.shade700,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${r.latitud!.toStringAsFixed(5)}, ${r.longitud!.toStringAsFixed(5)}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey.shade700,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ],

@@ -12,8 +12,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Estado local: pestaña seleccionada en la barra inferior
+  // Estado local: pestaña seleccionada y modo de visualización
   int _indiceActual = 0;
+  bool _modoCuadricula = false;
 
   void _cambiarPestana(int indice) {
     if (indice == 2) {
@@ -23,6 +24,10 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _indiceActual = indice;
     });
+  }
+
+  void _abrirDetalle(Producto producto) {
+    Navigator.pushNamed(context, '/detalle', arguments: producto);
   }
 
   Widget _construirCuerpo(ProductosProvider provider) {
@@ -54,6 +59,28 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    // Vista en cuadrícula
+    if (_modoCuadricula) {
+      return GridView.builder(
+        padding: const EdgeInsets.all(14),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 0.7,
+        ),
+        itemCount: productos.length,
+        itemBuilder: (context, index) {
+          final producto = productos[index];
+          return _TarjetaProductoGrid(
+            producto: producto,
+            onTap: () => _abrirDetalle(producto),
+          );
+        },
+      );
+    }
+
+    // Vista en lista
     return ListView.builder(
       padding: const EdgeInsets.all(14),
       itemCount: productos.length,
@@ -61,9 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final producto = productos[index];
         return _TarjetaProducto(
           producto: producto,
-          onTap: () {
-            Navigator.pushNamed(context, '/detalle', arguments: producto);
-          },
+          onTap: () => _abrirDetalle(producto),
         );
       },
     );
@@ -80,6 +105,17 @@ class _HomeScreenState extends State<HomeScreen> {
           'reseñasFC',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
         ),
+        actions: [
+          IconButton(
+            tooltip: _modoCuadricula ? 'Ver en lista' : 'Ver en cuadrícula',
+            icon: Icon(_modoCuadricula ? Icons.view_list : Icons.grid_view),
+            onPressed: () {
+              setState(() {
+                _modoCuadricula = !_modoCuadricula;
+              });
+            },
+          ),
+        ],
       ),
       body: _construirCuerpo(provider),
       bottomNavigationBar: BottomNavigationBar(
@@ -105,6 +141,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// Etiqueta con el precio que se dibuja encima de la imagen
+class _PrecioChip extends StatelessWidget {
+  final double precio;
+
+  const _PrecioChip({required this.precio});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        '\$${precio.toStringAsFixed(2)}',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}
+
+// Tarjeta para la vista en lista
 class _TarjetaProducto extends StatelessWidget {
   final Producto producto;
   final VoidCallback onTap;
@@ -129,28 +192,14 @@ class _TarjetaProducto extends StatelessWidget {
             // Stack: el precio se dibuja encima de la imagen
             Stack(
               children: [
-                ImagenProducto(url: producto.imagenUrl),
+                ImagenProducto(
+                  url: producto.imagenUrl,
+                  heroTag: 'producto-${producto.id}',
+                ),
                 Positioned(
                   top: 8,
                   right: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '\$${producto.precio.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
+                  child: _PrecioChip(precio: producto.precio),
                 ),
               ],
             ),
@@ -176,6 +225,71 @@ class _TarjetaProducto extends StatelessWidget {
                       ? 'Sin reseñas'
                       : '${producto.calificacion.toStringAsFixed(1)} · ${producto.numResenas} reseñas',
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Tarjeta compacta para la vista en cuadrícula
+class _TarjetaProductoGrid extends StatelessWidget {
+  final Producto producto;
+  final VoidCallback onTap;
+
+  const _TarjetaProductoGrid({required this.producto, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey.shade400),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ImagenProducto(
+                  url: producto.imagenUrl,
+                  height: 110,
+                  heroTag: 'producto-${producto.id}',
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: _PrecioChip(precio: producto.precio),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              producto.titulo,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            const Spacer(),
+            Row(
+              children: [
+                const Icon(Icons.star, size: 13, color: Colors.amber),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    producto.numResenas == 0
+                        ? 'Sin reseñas'
+                        : '${producto.calificacion.toStringAsFixed(1)} · ${producto.numResenas}',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                  ),
                 ),
               ],
             ),

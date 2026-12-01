@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../models/producto.dart';
 import '../models/resena.dart';
 import '../providers/productos_provider.dart';
+import '../services/ubicacion_service.dart';
 
 class AgregarResenaScreen extends StatefulWidget {
   const AgregarResenaScreen({super.key});
@@ -25,6 +28,17 @@ class _AgregarResenaScreenState extends State<AgregarResenaScreen> {
   XFile? _foto;
   bool _inicializado = false;
 
+  // Estado de la ubicación en tiempo real
+  StreamSubscription<Position>? _suscripcion;
+  Position? _posicion;
+  String? _errorUbicacion;
+
+  @override
+  void initState() {
+    super.initState();
+    _iniciarUbicacion();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -40,9 +54,55 @@ class _AgregarResenaScreenState extends State<AgregarResenaScreen> {
 
   @override
   void dispose() {
+    _suscripcion?.cancel();
     _usuarioCtrl.dispose();
     _textoCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _iniciarUbicacion() async {
+    final error = await UbicacionService.verificarPermisos();
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _errorUbicacion = error;
+      });
+      return;
+    }
+
+    setState(() {
+      _errorUbicacion = null;
+    });
+
+    // Primera lectura rápida para no esperar a que se mueva el teléfono
+    try {
+      final inicial = await UbicacionService.posicionActual();
+      if (mounted) {
+        setState(() {
+          _posicion = inicial;
+        });
+      }
+    } catch (_) {
+      // Si falla, el flujo en vivo lo intentará de nuevo
+    }
+
+    await _suscripcion?.cancel();
+    _suscripcion = UbicacionService.posicionEnVivo().listen(
+      (pos) {
+        if (mounted) {
+          setState(() {
+            _posicion = pos;
+          });
+        }
+      },
+      onError: (_) {
+        if (mounted) {
+          setState(() {
+            _errorUbicacion = 'No se pudo obtener la ubicación.';
+          });
+        }
+      },
+    );
   }
 
   Future<void> _tomarFoto() async {
@@ -73,13 +133,58 @@ class _AgregarResenaScreenState extends State<AgregarResenaScreen> {
               texto: _textoCtrl.text.trim(),
               estrellas: _estrellas,
               fotoPath: _foto?.path,
+              latitud: _posicion?.latitude,
+              longitud: _posicion?.longitude,
             ),
           );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reseña guardada')),
+        const SnackBar(content: Text('Reseña publicada')),
       );
       Navigator.pop(context);
     }
+  }
+
+  Widget _tarjetaUbicacion() {
+    String texto;
+    if (_errorUbicacion != null) {
+      texto = _errorUbicacion!;
+    } else if (_posicion == null) {
+      texto = 'Obteniendo ubicación…';
+    } else {
+      texto = 'Lat: ${_posicion!.latitude.toStringAsFixed(5)}\n'
+          'Lng: ${_posicion!.longitude.toStringAsFixed(5)}';
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade500),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            _errorUbicacion != null ? Icons.location_off : Icons.location_on,
+            color: _errorUbicacion != null
+                ? Colors.red
+                : Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texto,
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade800),
+            ),
+          ),
+          if (_errorUbicacion != null)
+            TextButton(
+              onPressed: _iniciarUbicacion,
+              child: const Text('Reintentar'),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -234,12 +339,16 @@ class _AgregarResenaScreenState extends State<AgregarResenaScreen> {
                               ),
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    const Text('Ubicación', style: TextStyle(fontSize: 12)),
+                    const SizedBox(height: 4),
+                    _tarjetaUbicacion(),
                     const SizedBox(height: 18),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: _guardar,
-                        child: const Text('Guardar reseña'),
+                        child: const Text('Publicar reseña'),
                       ),
                     ),
                   ],

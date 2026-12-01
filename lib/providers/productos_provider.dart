@@ -1,8 +1,8 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import '../models/producto.dart';
 import '../models/resena.dart';
+import '../services/almacenamiento_service.dart';
+import '../services/productos_api_service.dart';
 
 class ProductosProvider extends ChangeNotifier {
   List<Producto> _productos = [];
@@ -13,25 +13,25 @@ class ProductosProvider extends ChangeNotifier {
   bool get cargando => _cargando;
   String? get error => _error;
 
-  // Consumo de la API REST
   Future<void> cargarProductos() async {
     _cargando = true;
     _error = null;
     notifyListeners();
 
     try {
-      final respuesta = await http
-          .get(Uri.parse('https://fakestoreapi.com/products?limit=10'))
-          .timeout(const Duration(seconds: 15));
+      final productos = await ProductosApiService.obtenerProductos();
 
-      if (respuesta.statusCode == 200) {
-        final List<dynamic> datos = jsonDecode(respuesta.body);
-        _productos = datos
-            .map((json) => Producto.fromJson(json as Map<String, dynamic>))
-            .toList();
-      } else {
-        _error = 'Error del servidor (${respuesta.statusCode})';
+      // Devuelve a cada producto las reseñas guardadas en el teléfono
+      try {
+        final guardadas = await AlmacenamientoService.cargarResenas();
+        for (final producto in productos) {
+          producto.resenas.addAll(guardadas[producto.id] ?? []);
+        }
+      } catch (_) {
+        // Si los datos guardados están dañados, se continúa sin ellos
       }
+
+      _productos = productos;
     } catch (e) {
       _error = 'No se pudieron cargar los productos. Revisa tu conexión.';
     }
@@ -40,8 +40,15 @@ class ProductosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void agregarResena(Producto producto, Resena resena) {
+  Future<void> agregarResena(Producto producto, Resena resena) async {
     producto.resenas.add(resena);
     notifyListeners();
+
+    // Persistencia: se guardan todas las reseñas en el teléfono
+    try {
+      await AlmacenamientoService.guardarResenas(_productos);
+    } catch (_) {
+      // Si falla el guardado, la reseña sigue visible mientras la app esté abierta
+    }
   }
 }
