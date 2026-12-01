@@ -3,12 +3,13 @@ import 'package:provider/provider.dart';
 import 'providers/productos_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/detalle_producto_screen.dart';
-import 'screens/agregar_producto_screen.dart';
+import 'screens/agregar_resena_screen.dart';
 
 void main() {
   runApp(
     ChangeNotifierProvider(
-      create: (_) => ProductosProvider(),
+      // Al crear el provider se piden los productos a la API
+      create: (_) => ProductosProvider()..cargarProductos(),
       child: const ResenasFCApp(),
     ),
   );
@@ -30,7 +31,7 @@ class ResenasFCApp extends StatelessWidget {
       routes: {
         '/': (context) => const HomeScreen(),
         '/detalle': (context) => const DetalleProductoScreen(),
-        '/agregar': (context) => const AgregarProductoScreen(),
+        '/agregar': (context) => const AgregarResenaScreen(),
       },
     );
   }

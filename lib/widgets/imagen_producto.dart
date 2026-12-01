@@ -1,12 +1,11 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 
-// Muestra la foto del producto o un ícono si todavía no tiene imagen
+// Muestra la imagen del producto desde la URL de la API
 class ImagenProducto extends StatelessWidget {
-  final String? path;
+  final String url;
   final double height;
 
-  const ImagenProducto({super.key, this.path, this.height = 110});
+  const ImagenProducto({super.key, required this.url, this.height = 130});
 
   @override
   Widget build(BuildContext context) {
@@ -15,16 +14,22 @@ class ImagenProducto extends StatelessWidget {
       child: Container(
         height: height,
         width: double.infinity,
-        color: Colors.grey.shade200,
+        color: Colors.white,
+        padding: const EdgeInsets.all(8),
         alignment: Alignment.center,
-        child: path == null
-            ? const Icon(Icons.photo, size: 36, color: Colors.grey)
-            : Image.file(
-                File(path!),
-                width: double.infinity,
-                height: height,
-                fit: BoxFit.cover,
-              ),
+        child: Image.network(
+          url,
+          fit: BoxFit.contain,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return const Center(
+              child: CircularProgressIndicator(strokeWidth: 2),
+            );
+          },
+          errorBuilder: (context, error, stack) {
+            return const Icon(Icons.broken_image, size: 36, color: Colors.grey);
+          },
+        ),
       ),
     );
   }

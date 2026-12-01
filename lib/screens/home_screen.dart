@@ -25,10 +25,53 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Widget _construirCuerpo(ProductosProvider provider) {
+    final productos = provider.productos;
+
+    if (provider.cargando && productos.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (provider.error != null && productos.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off, size: 40, color: Colors.grey),
+              const SizedBox(height: 12),
+              Text(provider.error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: provider.cargarProductos,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(14),
+      itemCount: productos.length,
+      itemBuilder: (context, index) {
+        final producto = productos[index];
+        return _TarjetaProducto(
+          producto: producto,
+          onTap: () {
+            Navigator.pushNamed(context, '/detalle', arguments: producto);
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Estado global: la lista de productos vive en el Provider
-    final productos = context.watch<ProductosProvider>().productos;
+    final provider = context.watch<ProductosProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -38,25 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
         ),
       ),
-      body: productos.isEmpty
-          ? const Center(child: Text('Aún no hay productos. ¡Agrega el primero!'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(14),
-              itemCount: productos.length,
-              itemBuilder: (context, index) {
-                final producto = productos[index];
-                return _TarjetaProducto(
-                  producto: producto,
-                  onTap: () {
-                    Navigator.pushNamed(
-                      context,
-                      '/detalle',
-                      arguments: producto,
-                    );
-                  },
-                );
-              },
-            ),
+      body: _construirCuerpo(provider),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _indiceActual,
         onTap: _cambiarPestana,
@@ -101,17 +126,44 @@ class _TarjetaProducto extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ImagenProducto(path: producto.imagenPath),
+            // Stack: el precio se dibuja encima de la imagen
+            Stack(
+              children: [
+                ImagenProducto(url: producto.imagenUrl),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '\$${producto.precio.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             Text(
               producto.titulo,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 2),
             Text(
-              producto.informacion,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              producto.categoria,
               style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
             ),
             const SizedBox(height: 4),
@@ -120,7 +172,9 @@ class _TarjetaProducto extends StatelessWidget {
                 const Icon(Icons.star, size: 14, color: Colors.amber),
                 const SizedBox(width: 4),
                 Text(
-                  '${producto.calificacion.toStringAsFixed(1)} · ${producto.numResenas} reseñas',
+                  producto.numResenas == 0
+                      ? 'Sin reseñas'
+                      : '${producto.calificacion.toStringAsFixed(1)} · ${producto.numResenas} reseñas',
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                 ),
               ],

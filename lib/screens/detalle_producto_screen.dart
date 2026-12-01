@@ -1,137 +1,17 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/producto.dart';
-import '../models/resena.dart';
 import '../providers/productos_provider.dart';
+import '../widgets/estrellas.dart';
 import '../widgets/imagen_producto.dart';
 
-class DetalleProductoScreen extends StatefulWidget {
+class DetalleProductoScreen extends StatelessWidget {
   const DetalleProductoScreen({super.key});
 
   @override
-  State<DetalleProductoScreen> createState() => _DetalleProductoScreenState();
-}
-
-class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
-  // Dibuja 5 estrellas (llena, media o vacía) según la calificación
-  Widget _estrellas(double calificacion, {double size = 18}) {
-    final iconos = <Widget>[];
-    for (int i = 1; i <= 5; i++) {
-      IconData icono;
-      if (calificacion >= i) {
-        icono = Icons.star;
-      } else if (calificacion >= i - 0.5) {
-        icono = Icons.star_half;
-      } else {
-        icono = Icons.star_border;
-      }
-      iconos.add(Icon(icono, size: size, color: Colors.amber));
-    }
-    return Row(mainAxisSize: MainAxisSize.min, children: iconos);
-  }
-
-  void _mostrarDialogoResena(Producto producto) {
-    final provider = context.read<ProductosProvider>();
-    final formKey = GlobalKey<FormState>();
-    final usuarioCtrl = TextEditingController();
-    final textoCtrl = TextEditingController();
-    int estrellasElegidas = 5;
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Agregar reseña'),
-              content: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextFormField(
-                        controller: usuarioCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Tu nombre',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (valor) {
-                          if (valor == null || valor.trim().isEmpty) {
-                            return 'Escribe tu nombre';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(5, (i) {
-                          return IconButton(
-                            icon: Icon(
-                              i < estrellasElegidas
-                                  ? Icons.star
-                                  : Icons.star_border,
-                              color: Colors.amber,
-                            ),
-                            onPressed: () {
-                              setDialogState(() {
-                                estrellasElegidas = i + 1;
-                              });
-                            },
-                          );
-                        }),
-                      ),
-                      TextFormField(
-                        controller: textoCtrl,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Tu reseña',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (valor) {
-                          if (valor == null || valor.trim().length < 10) {
-                            return 'Escribe al menos 10 caracteres';
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancelar'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    if (formKey.currentState!.validate()) {
-                      provider.agregarResena(
-                        producto,
-                        Resena(
-                          usuario: usuarioCtrl.text.trim(),
-                          texto: textoCtrl.text.trim(),
-                          estrellas: estrellasElegidas,
-                        ),
-                      );
-                      Navigator.pop(dialogContext);
-                    }
-                  },
-                  child: const Text('Guardar'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    // Escucha el Provider para redibujar cuando cambian las reseñas
+    // Escucha el Provider para redibujar cuando se agregan reseñas
     context.watch<ProductosProvider>();
 
     // Datos recibidos desde la pantalla de inicio
@@ -152,13 +32,31 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
           children: [
             Text(
               producto.titulo,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Text(
+                  '\$${producto.precio.toStringAsFixed(2)}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  producto.categoria,
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
-            ImagenProducto(path: producto.imagenPath, height: 140),
+            ImagenProducto(url: producto.imagenUrl, height: 180),
             const SizedBox(height: 10),
             Text(
-              producto.informacion,
+              producto.descripcion,
               style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
@@ -173,10 +71,12 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(width: 8),
-                _estrellas(producto.calificacion),
+                Estrellas(calificacion: producto.calificacion),
                 const SizedBox(width: 6),
                 Text(
-                  producto.calificacion.toStringAsFixed(1),
+                  producto.numResenas == 0
+                      ? ''
+                      : producto.calificacion.toStringAsFixed(1),
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                 ),
               ],
@@ -195,10 +95,7 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
                 (r) => Container(
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     border: Border.all(color: Colors.grey.shade400),
                     borderRadius: BorderRadius.circular(8),
@@ -216,7 +113,10 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          _estrellas(r.estrellas.toDouble(), size: 14),
+                          Estrellas(
+                            calificacion: r.estrellas.toDouble(),
+                            size: 14,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -227,6 +127,18 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
                           color: Colors.grey.shade700,
                         ),
                       ),
+                      if (r.fotoPath != null) ...[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.file(
+                            File(r.fotoPath!),
+                            width: double.infinity,
+                            height: 140,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -235,7 +147,13 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () => _mostrarDialogoResena(producto),
+                onPressed: () {
+                  Navigator.pushNamed(
+                    context,
+                    '/agregar',
+                    arguments: producto,
+                  );
+                },
                 icon: const Icon(Icons.add),
                 label: const Text('Agregar reseña'),
               ),
@@ -249,7 +167,7 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
           if (indice == 0) {
             Navigator.pop(context);
           } else if (indice == 2) {
-            Navigator.pushNamed(context, '/agregar');
+            Navigator.pushNamed(context, '/agregar', arguments: producto);
           }
         },
         items: const [
